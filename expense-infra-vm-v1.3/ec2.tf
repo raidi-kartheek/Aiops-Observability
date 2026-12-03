@@ -14,6 +14,8 @@ data "aws_ami" "joindevops" {
   }
 }
 
+
+
 # No EC2 key pair: the course AMI logs in with a username and password
 # (ssh_user / ssh_password in variables.tf).
 
