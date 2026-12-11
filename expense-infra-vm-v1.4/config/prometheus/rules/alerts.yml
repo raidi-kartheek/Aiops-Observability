@@ -1,0 +1,96 @@
+groups:
+  - name: availability_alerts
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }} target {{ $labels.instance }} is down"
+          description: "Prometheus could not scrape {{ $labels.instance }} for more than 1 minute."
+
+      - alert: MySQLDown
+        expr: mysql_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "MySQL is down on {{ $labels.instance }}"
+          description: "mysqld_exporter is up but cannot reach MySQL. UP is not healthy."
+
+      - alert: NginxDown
+        expr: nginx_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "nginx is down on {{ $labels.instance }}"
+          description: "nginx-prometheus-exporter cannot read stub_status."
+
+      - alert: SiteDown
+        expr: probe_success{job=~"blackbox.*"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Public probe failing: {{ $labels.instance }}"
+          description: "Blackbox probe has failed for 2 minutes. Users are affected."
+
+      - alert: TLSCertExpiringSoon
+        expr: (probe_ssl_earliest_cert_expiry{job=~"blackbox.*"} - time()) / 86400 < 14
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "TLS cert for {{ $labels.instance }} expires in {{ $value | humanize }} days"
+          description: "Renew the certificate."
+
+  - name: host_alerts
+    rules:
+      - alert: HostHighCPU
+        expr: instance:node_cpu_utilisation:ratio > 0.80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU on {{ $labels.instance }} ({{ $labels.tier }})"
+          description: "CPU is {{ $value | humanizePercentage }} for 5 minutes."
+
+      - alert: HostHighMemory
+        expr: instance:node_memory_utilisation:ratio > 0.85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory on {{ $labels.instance }} ({{ $labels.tier }})"
+          description: "Memory used is {{ $value | humanizePercentage }}."
+
+      - alert: HostDiskAlmostFull
+        expr: instance:node_filesystem_utilisation:ratio > 0.85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Disk {{ $labels.mountpoint }} on {{ $labels.instance }} is {{ $value | humanizePercentage }} full"
+          description: "Free up space or grow the LV (lvextend -r)."
+
+  - name: backend_alerts
+    rules:
+      - alert: BackendHighErrorRate
+        expr: job:http_errors_5xx:ratio5m > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Backend 5xx ratio is {{ $value | humanizePercentage }}"
+          description: "More than 5% of API requests failed for 5 minutes."
+
+      - alert: BackendHighLatencyP99
+        expr: job:http_request_duration_seconds:p99_5m > 0.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Backend p99 latency is {{ $value | humanizeDuration }}"
+          description: "p99 is above the 500ms threshold for 10 minutes."

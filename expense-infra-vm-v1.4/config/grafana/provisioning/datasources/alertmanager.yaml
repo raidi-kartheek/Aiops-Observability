@@ -1,0 +1,15 @@
+# /etc/grafana/provisioning/datasources/alertmanager.yaml
+# Read-only view of the Alertmanager on this VM (alerts, silences) in Grafana.
+# Grafana's own alerting is not used: Prometheus evaluates the rules.
+apiVersion: 1
+
+datasources:
+  - name: Alertmanager
+    uid: alertmanager
+    type: alertmanager
+    access: proxy
+    url: http://localhost:9093
+    editable: false
+    jsonData:
+      implementation: prometheus
+      handleGrafanaManagedAlerts: false

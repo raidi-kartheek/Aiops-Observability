@@ -1,0 +1,531 @@
+{
+ "uid": "sla-report",
+ "title": "Expense SLA report",
+ "tags": [
+  "expense",
+  "slo",
+  "sla"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "version": 1,
+ "refresh": "30s",
+ "time": {
+  "from": "now-30d",
+  "to": "now"
+ },
+ "editable": true,
+ "templating": {
+  "list": []
+ },
+ "annotations": {
+  "list": [
+   {
+    "name": "Incidents",
+    "datasource": {
+     "type": "grafana",
+     "uid": "-- Grafana --"
+    },
+    "enable": true,
+    "iconColor": "red",
+    "target": {
+     "type": "tags",
+     "tags": [
+      "synthetic-incident"
+     ],
+     "limit": 100,
+     "matchAny": true
+    }
+   }
+  ]
+ },
+ "panels": [
+  {
+   "type": "stat",
+   "title": "Rolling 30-day availability",
+   "description": "Are we inside the contract? Availability SLI over the last 30 days against the 99.0% SLA.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 6,
+    "h": 6
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "last_over_time(sli:availability:ratio_rate30d[1h])",
+     "legendFormat": "",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "decimals": 3,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "green",
+        "value": 0.99
+       }
+      ]
+     },
+     "mappings": [
+      {
+       "type": "range",
+       "options": {
+        "from": 0,
+        "to": 0.98999999,
+        "result": {
+         "text": "SLA BREACHED",
+         "color": "red"
+        }
+       }
+      },
+      {
+       "type": "range",
+       "options": {
+        "from": 0.99,
+        "to": 1,
+        "result": {
+         "text": "SLA MET",
+         "color": "green"
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "auto"
+   },
+   "id": 1
+  },
+  {
+   "type": "stat",
+   "title": "Calendar month to date",
+   "description": "What will this month's report say so far? Availability from the 1st of this month until now (panel time: this month so far).",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 6,
+    "y": 0,
+    "w": 6,
+    "h": 6
+   },
+   "timeFrom": "now/M",
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "1 - ((sum(increase(http_requests_total{job=\"backend\", route!~\"unmatched|/api/health.*\", status_code=~\"5..\"}[$__range])) or vector(0)) / sum(increase(http_requests_total{job=\"backend\", route!~\"unmatched|/api/health.*\"}[$__range])))",
+     "legendFormat": "",
+     "refId": "A",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "decimals": 3,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 0.99
+       },
+       {
+        "color": "green",
+        "value": 0.995
+       }
+      ]
+     },
+     "mappings": []
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "auto"
+   },
+   "id": 2
+  },
+  {
+   "type": "stat",
+   "title": "Last 7 days",
+   "description": "Is it getting better or worse? Availability over the last 7 days (panel time: 7d).",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 6,
+    "h": 6
+   },
+   "timeFrom": "7d",
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "1 - ((sum(increase(http_requests_total{job=\"backend\", route!~\"unmatched|/api/health.*\", status_code=~\"5..\"}[$__range])) or vector(0)) / sum(increase(http_requests_total{job=\"backend\", route!~\"unmatched|/api/health.*\"}[$__range])))",
+     "legendFormat": "",
+     "refId": "A",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "decimals": 3,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 0.99
+       },
+       {
+        "color": "green",
+        "value": 0.995
+       }
+      ]
+     },
+     "mappings": []
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "auto"
+   },
+   "id": 3
+  },
+  {
+   "type": "bargauge",
+   "title": "Error budget left (availability, latency)",
+   "description": "How much room is left this month? Share of each 30-day error budget still unspent; below 0 = SLO broken.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 18,
+    "y": 0,
+    "w": 6,
+    "h": 6
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "last_over_time(slo:availability:error_budget_remaining:ratio30d[1h])",
+     "legendFormat": "availability",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "last_over_time(slo:latency:error_budget_remaining:ratio30d[1h])",
+     "legendFormat": "latency",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "decimals": 1,
+     "min": -0.5,
+     "max": 1,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 0.25
+       },
+       {
+        "color": "green",
+        "value": 0.5
+       }
+      ]
+     },
+     "mappings": []
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "orientation": "horizontal",
+    "displayMode": "gradient",
+    "showUnfilled": true
+   },
+   "id": 4
+  },
+  {
+   "type": "timeseries",
+   "title": "Daily availability (last 30 days)",
+   "description": "Which days broke the promise? One bar per day; lines at 99.0% (SLA) and 99.5% (SLO).",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 6,
+    "w": 12,
+    "h": 9
+   },
+   "interval": "1d",
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "1 - ((sum(increase(http_requests_total{job=\"backend\", route!~\"unmatched|/api/health.*\", status_code=~\"5..\"}[1d])) or vector(0)) / sum(increase(http_requests_total{job=\"backend\", route!~\"unmatched|/api/health.*\"}[1d])))",
+     "legendFormat": "availability",
+     "refId": "A",
+     "interval": "1d"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "decimals": 2,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "blue"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "transparent",
+        "value": null
+       },
+       {
+        "color": "red",
+        "value": 0.99
+       },
+       {
+        "color": "orange",
+        "value": 0.995
+       }
+      ]
+     },
+     "custom": {
+      "drawStyle": "bars",
+      "fillOpacity": 80,
+      "lineWidth": 1,
+      "barAlignment": -1,
+      "spanNulls": false,
+      "thresholdsStyle": {
+       "mode": "line"
+      }
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": false
+    },
+    "tooltip": {
+     "mode": "single",
+     "sort": "none"
+    }
+   },
+   "id": 5
+  },
+  {
+   "type": "timeseries",
+   "title": "Daily p99 latency",
+   "description": "Which days were slow? p99 of all API requests per day; line at the 500 ms latency threshold.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 6,
+    "w": 12,
+    "h": 9
+   },
+   "interval": "1d",
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.99, sum by (le) (increase(http_request_duration_seconds_bucket{job=\"backend\", route!~\"unmatched|/api/health.*\"}[1d])))",
+     "legendFormat": "p99",
+     "refId": "A",
+     "interval": "1d"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "decimals": 2,
+     "min": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "purple"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "transparent",
+        "value": null
+       },
+       {
+        "color": "red",
+        "value": 0.5
+       }
+      ]
+     },
+     "custom": {
+      "drawStyle": "bars",
+      "fillOpacity": 80,
+      "lineWidth": 1,
+      "barAlignment": -1,
+      "spanNulls": false,
+      "thresholdsStyle": {
+       "mode": "line"
+      }
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": false
+    },
+    "tooltip": {
+     "mode": "single",
+     "sort": "none"
+    }
+   },
+   "id": 6
+  },
+  {
+   "type": "text",
+   "title": "SLA credits",
+   "description": "What would it cost? The example contract's service credits.",
+   "gridPos": {
+    "x": 0,
+    "y": 15,
+    "w": 10,
+    "h": 8
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "**Example contract** (availability = share of API requests that were not 5xx):\n\n| Monthly availability | Service credit |\n| --- | --- |\n| 99.0% or more | none (SLA met) |\n| below 99.0% | 10% of the monthly fee |\n| below 95.0% | 25% of the monthly fee |\n\nCredits are reported per **calendar month**. The rolling 30 days above are only a preview; *Calendar month to date* is what the report will say so far.\n\nThe SLO (99.5%) is stricter than the SLA (99.0%) on purpose: the team is warned and acts long before the contract is at risk."
+   },
+   "id": 7
+  },
+  {
+   "type": "annolist",
+   "title": "Incidents",
+   "description": "What happened this month? The incidents in this period (Grafana annotations tagged synthetic-incident).",
+   "gridPos": {
+    "x": 10,
+    "y": 15,
+    "w": 14,
+    "h": 8
+   },
+   "options": {
+    "onlyFromThisDashboard": false,
+    "onlyInTimeRange": false,
+    "tags": [
+     "synthetic-incident"
+    ],
+    "limit": 20,
+    "showUser": false,
+    "showTime": true,
+    "showTags": true,
+    "navigateToPanel": false,
+    "navigateBefore": "10m",
+    "navigateAfter": "10m"
+   },
+   "id": 8
+  }
+ ]
+}

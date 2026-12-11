@@ -1,0 +1,38 @@
+{
+  "_comment": "The 4 incidents of the synthetic month. Single source of truth: generate_history.py builds the traffic from it and apply-monitoring-config.sh posts one Grafana annotation per incident. days_before_end counts calendar days back from the day the history ends (Asia/Kolkata); start is IST wall-clock time.",
+  "timezone": "Asia/Kolkata",
+  "incidents": [
+    {
+      "id": "bad-deploy",
+      "days_before_end": 24,
+      "start": "14:00",
+      "duration_minutes": 40,
+      "effect": { "error_ratio": 0.30 },
+      "description": "bad-deploy: a release with a bug returned 500 on 30% of all API requests for 40 minutes, then was rolled back."
+    },
+    {
+      "id": "mysql-down",
+      "days_before_end": 17,
+      "start": "10:30",
+      "duration_minutes": 25,
+      "effect": { "error_ratio": 1.0, "probe_down": true },
+      "description": "mysql-down: the database was down for 25 minutes. Every API request returned 500 and the app_ready probe failed. Fast burn: this pages."
+    },
+    {
+      "id": "slow-db",
+      "days_before_end": 9,
+      "start": "19:00",
+      "duration_minutes": 240,
+      "effect": { "latency_median_seconds": 0.35, "latency_sigma": 0.6 },
+      "description": "slow-db: a missing index made the median API latency 0.35 s for 4 hours. Spends the latency budget, not availability."
+    },
+    {
+      "id": "flaky-dependency",
+      "days_before_end": 6,
+      "start": "00:00",
+      "duration_minutes": 4320,
+      "effect": { "error_ratio": "calibrated", "min": 0.02, "max": 0.08 },
+      "description": "flaky-dependency: a flaky downstream call failed a few percent of API requests for 72 hours. Slow burn: never pages, but it quietly broke the 30-day SLO."
+    }
+  ]
+}

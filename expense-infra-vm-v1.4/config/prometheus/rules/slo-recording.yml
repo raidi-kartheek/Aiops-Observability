@@ -1,0 +1,112 @@
+groups:
+  # ---------------------------------------------------------------
+  # Short windows: used by burn-rate alerts. Evaluated every 30s.
+  # SLI = good / valid. Valid = real API traffic (no unmatched 404s,
+  # no health checks). Bad = 5xx only (4xx is the client's fault).
+  # ---------------------------------------------------------------
+  - name: slo_recording_rules
+    interval: 30s
+    rules:
+      # The targets live in ONE place. Change them here only.
+      - record: slo:availability:objective
+        expr: vector(0.995)
+      - record: slo:latency:objective
+        expr: vector(0.99)
+
+      # ---- Availability SLI: share of valid requests that were NOT 5xx
+      - record: sli:availability:ratio_rate5m
+        expr: |
+          1 - (
+            (sum(rate(http_requests_total{job="backend", route!~"unmatched|/api/health.*", status_code=~"5.."}[5m])) or vector(0))
+            /
+            sum(rate(http_requests_total{job="backend", route!~"unmatched|/api/health.*"}[5m]))
+          )
+      - record: sli:availability:ratio_rate30m
+        expr: |
+          1 - (
+            (sum(rate(http_requests_total{job="backend", route!~"unmatched|/api/health.*", status_code=~"5.."}[30m])) or vector(0))
+            /
+            sum(rate(http_requests_total{job="backend", route!~"unmatched|/api/health.*"}[30m]))
+          )
+      - record: sli:availability:ratio_rate1h
+        expr: |
+          1 - (
+            (sum(rate(http_requests_total{job="backend", route!~"unmatched|/api/health.*", status_code=~"5.."}[1h])) or vector(0))
+            /
+            sum(rate(http_requests_total{job="backend", route!~"unmatched|/api/health.*"}[1h]))
+          )
+      - record: sli:availability:ratio_rate6h
+        expr: |
+          1 - (
+            (sum(rate(http_requests_total{job="backend", route!~"unmatched|/api/health.*", status_code=~"5.."}[6h])) or vector(0))
+            /
+            sum(rate(http_requests_total{job="backend", route!~"unmatched|/api/health.*"}[6h]))
+          )
+
+      # ---- Latency SLI: share of valid requests answered in <= 500ms
+      # Needs a bucket with le="0.5" (prom-client default buckets have it).
+      - record: sli:latency:ratio_rate5m
+        expr: |
+          sum(rate(http_request_duration_seconds_bucket{job="backend", route!~"unmatched|/api/health.*", le="0.5"}[5m]))
+          /
+          sum(rate(http_request_duration_seconds_count{job="backend", route!~"unmatched|/api/health.*"}[5m]))
+      - record: sli:latency:ratio_rate30m
+        expr: |
+          sum(rate(http_request_duration_seconds_bucket{job="backend", route!~"unmatched|/api/health.*", le="0.5"}[30m]))
+          /
+          sum(rate(http_request_duration_seconds_count{job="backend", route!~"unmatched|/api/health.*"}[30m]))
+      - record: sli:latency:ratio_rate1h
+        expr: |
+          sum(rate(http_request_duration_seconds_bucket{job="backend", route!~"unmatched|/api/health.*", le="0.5"}[1h]))
+          /
+          sum(rate(http_request_duration_seconds_count{job="backend", route!~"unmatched|/api/health.*"}[1h]))
+      - record: sli:latency:ratio_rate6h
+        expr: |
+          sum(rate(http_request_duration_seconds_bucket{job="backend", route!~"unmatched|/api/health.*", le="0.5"}[6h]))
+          /
+          sum(rate(http_request_duration_seconds_count{job="backend", route!~"unmatched|/api/health.*"}[6h]))
+
+      # ---- Burn rate = observed error ratio / allowed error ratio
+      # 1 = budget lasts exactly 30 days. 14.4 = gone in ~2 days.
+      - record: slo:availability:burn_rate5m
+        expr: (1 - sli:availability:ratio_rate5m) / (1 - slo:availability:objective)
+      - record: slo:availability:burn_rate30m
+        expr: (1 - sli:availability:ratio_rate30m) / (1 - slo:availability:objective)
+      - record: slo:availability:burn_rate1h
+        expr: (1 - sli:availability:ratio_rate1h) / (1 - slo:availability:objective)
+      - record: slo:availability:burn_rate6h
+        expr: (1 - sli:availability:ratio_rate6h) / (1 - slo:availability:objective)
+
+      - record: slo:latency:burn_rate5m
+        expr: (1 - sli:latency:ratio_rate5m) / (1 - slo:latency:objective)
+      - record: slo:latency:burn_rate30m
+        expr: (1 - sli:latency:ratio_rate30m) / (1 - slo:latency:objective)
+      - record: slo:latency:burn_rate1h
+        expr: (1 - sli:latency:ratio_rate1h) / (1 - slo:latency:objective)
+      - record: slo:latency:burn_rate6h
+        expr: (1 - sli:latency:ratio_rate6h) / (1 - slo:latency:objective)
+
+  # ---------------------------------------------------------------
+  # 30-day window: the SLO itself and the error budget.
+  # Heavier queries, so evaluated once a minute.
+  # ---------------------------------------------------------------
+  - name: slo_recording_rules_30d
+    interval: 1m
+    rules:
+      - record: sli:availability:requests:increase30d
+        expr: sum(increase(http_requests_total{job="backend", route!~"unmatched|/api/health.*"}[30d]))
+      - record: sli:availability:errors:increase30d
+        expr: sum(increase(http_requests_total{job="backend", route!~"unmatched|/api/health.*", status_code=~"5.."}[30d])) or vector(0)
+      - record: sli:availability:ratio_rate30d
+        expr: 1 - (sli:availability:errors:increase30d / sli:availability:requests:increase30d)
+      - record: slo:availability:error_budget_remaining:ratio30d
+        expr: 1 - ((1 - sli:availability:ratio_rate30d) / (1 - slo:availability:objective))
+
+      - record: sli:latency:requests:increase30d
+        expr: sum(increase(http_request_duration_seconds_count{job="backend", route!~"unmatched|/api/health.*"}[30d]))
+      - record: sli:latency:fast:increase30d
+        expr: sum(increase(http_request_duration_seconds_bucket{job="backend", route!~"unmatched|/api/health.*", le="0.5"}[30d]))
+      - record: sli:latency:ratio_rate30d
+        expr: sli:latency:fast:increase30d / sli:latency:requests:increase30d
+      - record: slo:latency:error_budget_remaining:ratio30d
+        expr: 1 - ((1 - sli:latency:ratio_rate30d) / (1 - slo:latency:objective))

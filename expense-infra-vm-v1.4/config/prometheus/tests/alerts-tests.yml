@@ -1,0 +1,40 @@
+# Unit test: live alerts ignore the synthetic month. Run on the monitoring VM:
+#   /opt/prometheus/promtool test rules /etc/prometheus/tests/alerts-tests.yml
+#
+# The backfilled history (history="synthetic") ends before Prometheus first
+# started, so its raw series are stale and drop out of instant queries by
+# themselves. No alert needs a history!="synthetic" matcher.
+#
+# Story: a synthetic app_ready probe failed (0) for an hour, then the series
+# ended. While it still had samples, SiteDown fires (the rule does match it);
+# an hour after its last sample, SiteDown is silent.
+rule_files:
+  - ../rules/alerts.yml
+
+evaluation_interval: 30s
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox_http", instance="https://expense.example.com/api/health/ready", probe="app_ready", module="https_2xx", history="synthetic"}'
+        values: '0x60'
+
+    alert_rule_test:
+      # Control: samples present -> the rule matches the series.
+      - eval_time: 30m
+        alertname: SiteDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: blackbox_http
+              instance: https://expense.example.com/api/health/ready
+              probe: app_ready
+              module: https_2xx
+              history: synthetic
+            exp_annotations:
+              summary: "Public probe failing: https://expense.example.com/api/health/ready"
+              description: "Blackbox probe has failed for 2 minutes. Users are affected."
+      # Last sample at 60m; an hour later the series is stale -> no alert.
+      - eval_time: 120m
+        alertname: SiteDown
+        exp_alerts: []
