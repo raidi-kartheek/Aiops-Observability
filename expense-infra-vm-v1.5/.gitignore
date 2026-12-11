@@ -1,0 +1,16 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+.terraform.tfstate.lock.info
+
+# Values and secrets: never committed (the *.example files are)
+#*.tfvars
+!*.tfvars.example
+*.auto.tfvars
+secrets.auto.tfvars
+
+# Saved plans contain every variable value, secrets included
+*.tfplan
+*.plan

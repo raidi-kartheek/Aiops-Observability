@@ -1,0 +1,64 @@
+#!/bin/bash
+# expense-lts (RHEL 9): the long-term-storage VM, v1.5. Terraform installs ONLY
+# node_exporter (:9100), the AWS CLI and jq, and creates the empty Mimir folders.
+# Mimir, mimirtool, their systemd unit, the S3 bucket and the IAM role are
+# installed by hand in class: mimir-install-vm-v1.5.md (Project doc).
+# Rendered by Terraform templatefile(); safe to re-run.
+
+mkdir -p /var/log/expense
+exec > >(tee -a /var/log/expense/setup.log) 2>&1
+
+VALIDATE() {
+  if [ "$1" -ne 0 ]; then
+    echo "$(date '+%F %T') $2 ... FAILURE"
+    exit 1
+  else
+    echo "$(date '+%F %T') $2 ... SUCCESS"
+  fi
+}
+
+echo "===== expense-lts setup started $(date) ====="
+
+HOSTNAME_NEW="${hostname}"
+NODE_EXPORTER_VERSION="${node_exporter_version}"
+
+${monitoring_lib}
+
+# ---- hostname (kept across reboots) -------------------------------------------
+hostnamectl set-hostname "$HOSTNAME_NEW"
+VALIDATE $? "set hostname $HOSTNAME_NEW"
+grep -q " $HOSTNAME_NEW\$" /etc/hosts || echo "127.0.1.1 $HOSTNAME_NEW" >> /etc/hosts
+VALIDATE $? "add hostname to /etc/hosts"
+echo "preserve_hostname: true" > /etc/cloud/cloud.cfg.d/99-expense-hostname.cfg
+VALIDATE $? "tell cloud-init to keep the hostname"
+
+# ---- 1. tools for the install doc: AWS CLI (S3 checks) and jq ------------------
+# Each is skipped if already installed. RHEL 9 ships the CLI as awscli2; older
+# minor releases call it awscli.
+if command -v aws > /dev/null 2>&1; then
+  echo "$(date '+%F %T') aws CLI already installed ($(aws --version 2>&1 | cut -d' ' -f1)) ... SUCCESS"
+else
+  dnf install -y --setopt=install_weak_deps=False awscli2 || dnf install -y --setopt=install_weak_deps=False awscli
+  VALIDATE $? "install the AWS CLI"
+fi
+if command -v jq > /dev/null 2>&1; then
+  echo "$(date '+%F %T') jq already installed ... SUCCESS"
+else
+  dnf install -y --setopt=install_weak_deps=False jq
+  VALIDATE $? "install jq"
+fi
+
+# ---- 2. node_exporter (:9100), scraped by the monitoring VM --------------------
+INSTALL_NODE_EXPORTER "$NODE_EXPORTER_VERSION"
+
+# ---- 3. empty Mimir folders (the install doc fills them) ----------------------
+mkdir -p /var/lib/mimir /etc/mimir
+VALIDATE $? "create /var/lib/mimir and /etc/mimir (empty)"
+
+# ---- 4. login message ------------------------------------------------------------
+cat > /etc/motd << 'MOTD'
+expense-lts: Mimir is installed by hand. See mimir-install-vm-v1.5.md.
+MOTD
+VALIDATE $? "write /etc/motd"
+
+echo "===== EXPENSE SETUP COMPLETE $(date) ====="

@@ -1,0 +1,68 @@
+# Copy to terraform.tfvars and fill in. terraform.tfvars is git-ignored.
+
+# Existing Route53 PUBLIC hosted zone. The stack creates in it:
+#   expense.<domain>                         -> ALB (the app)
+#   frontend.<domain>, backend.<domain>,
+#   mysql.<domain>                           -> private IPs (VM-to-VM traffic)
+domain_name = "joindevops.online"
+
+# Optional. Unset = Terraform looks up this machine's public IP (checkip.amazonaws.com)
+# on every plan/apply and allows <ip>/32. Set it only to pin a fixed CIDR:
+# admin_cidr = "203.0.113.10/32"
+
+# Extra CIDRs that may scrape the exporter ports (admin_cidr and the VPC are
+# always allowed). E.g. a Prometheus server outside this VPC: ["198.51.100.7/32"]
+monitoring_cidrs = []
+
+mysql_repo_url    = "https://github.com/<org>/expense-mysql-v1.git"
+backend_repo_url  = "https://github.com/<org>/expense-backend-v1.git"
+frontend_repo_url = "https://github.com/<org>/expense-frontend-v1.git"
+
+# Git branch to deploy.
+mysql_repo_ref    = "main"
+backend_repo_ref  = "main"
+frontend_repo_ref = "main"
+
+# SSH login of the course AMI (password-based, practice only):
+# ssh_user         = "ec2-user"
+# ssh_password     = "DevOps321"
+# aws_region       = "us-east-1"
+# app_hostname     = "expense"
+
+# Extra backend env vars, written as-is into /etc/expense/backend.env.
+# backend_extra_env = {
+#   ENABLE_DEBUG_API = "true"
+#   DEBUG_TOKEN      = "change-me-please"
+# }
+
+# ---- v1.4: SLOs, alerting; v1.5: 15-day edge + synthetic 14 days ----
+# The alerting secrets and addresses (slack_webhook_url, smtp_app_password,
+# smtp_from, alert_email_to) do NOT go here: put them in secrets.auto.tfvars
+# (copy secrets.auto.tfvars.example).
+#
+# v1.5: the monitoring Prometheus is a short-term EDGE: at most 15 days
+# (validated, 1d-15d), capped at 8 GB. Longer history belongs in Mimir. The TSDB
+# is on /var, which userdata grows to 22 GiB on the 60 GiB volume; plan fails
+# if the cap + 6 GiB headroom exceeds /var.
+# monitoring_volume_size    = 60
+# prometheus_retention_time = "15d"
+# prometheus_retention_size = "8GB"
+# alertmanager_version      = "0.34.1"
+#
+# Backfill 14 synthetic days (4 incidents) on the first apply, so the SLO
+# dashboard has history from day one. They age out of the 15-day edge and
+# never reach Mimir. false = live data only.
+# load_synthetic_history = true
+
+# ---- v1.5: LTS VM (Mimir is installed on it BY HAND) ----
+# lts_instance_type = "t3.medium"
+# lts_volume_size   = 30
+#
+# Leave false until Mimir runs on expense-lts (mimir-install-vm-v1.5.md). true
+# renders remote_write + a mimir scrape job in prometheus.yml and the Mimir
+# Grafana datasource; the next apply changes only monitoring_config/_ready.
+# enable_remote_write = false
+#
+# Mimir tenant (X-Scope-OrgID) used by remote_write and the Grafana datasource.
+# Mimir runs with multitenancy_enabled: true (install doc), so it is required.
+# mimir_tenant_id = "expense-vm"

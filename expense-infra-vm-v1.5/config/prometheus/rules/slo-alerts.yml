@@ -1,0 +1,57 @@
+groups:
+  # Multi-window, multi-burn-rate alerts (Google SRE Workbook, ch. 5).
+  # Long window = "is it serious?"  Short window = "is it still happening?"
+  # Both must be true, so the alert fires fast AND resolves fast.
+  - name: slo_alerts
+    rules:
+      - alert: AvailabilitySLOFastBurn
+        expr: slo:availability:burn_rate1h > 14.4 and slo:availability:burn_rate5m > 14.4
+        for: 0m
+        labels:
+          severity: critical
+          slo: availability
+        annotations:
+          summary: "Availability budget burning {{ $value | humanize }}x (1h window)"
+          description: "Over 14.4x burn on both 1h and 5m windows: about 2% of the 30-day error budget is spent every hour. Users are getting 5xx now."
+
+      - alert: AvailabilitySLOSlowBurn
+        expr: slo:availability:burn_rate6h > 6 and slo:availability:burn_rate30m > 6
+        for: 0m
+        labels:
+          severity: warning
+          slo: availability
+        annotations:
+          summary: "Availability budget burning {{ $value | humanize }}x (6h window)"
+          description: "Over 6x burn on both 6h and 30m windows: about 5% of the 30-day budget spent in 6 hours. Not an emergency, but fix it today."
+
+      - alert: LatencySLOFastBurn
+        expr: slo:latency:burn_rate1h > 14.4 and slo:latency:burn_rate5m > 14.4
+        for: 0m
+        labels:
+          severity: critical
+          slo: latency
+        annotations:
+          summary: "Latency budget burning {{ $value | humanize }}x (1h window)"
+          description: "Too many requests slower than 500ms on both 1h and 5m windows (objective: 99% under 500ms)."
+
+      - alert: LatencySLOSlowBurn
+        expr: slo:latency:burn_rate6h > 6 and slo:latency:burn_rate30m > 6
+        for: 0m
+        labels:
+          severity: warning
+          slo: latency
+        annotations:
+          summary: "Latency budget burning {{ $value | humanize }}x (6h window)"
+          description: "Slow-request share is 6x the allowed rate on both 6h and 30m windows."
+
+      # The edge holds 15 days, so this is the longest-window alert here. The
+      # 30-day "budget exhausted" alert lives in the Mimir ruler.
+      - alert: AvailabilitySLO15dOverBudget
+        expr: slo:availability:burn_rate15d > 1
+        for: 5m
+        labels:
+          severity: warning
+          slo: availability
+        annotations:
+          summary: "15-day burn rate is {{ $value | humanize }}x: on pace to break the 30-day SLO"
+          description: "Over the last 15 days errors ran above the allowed rate. The 30-day verdict and the remaining budget are on the Mimir dashboard."

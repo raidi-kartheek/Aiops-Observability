@@ -1,0 +1,27 @@
+# /etc/grafana/provisioning/datasources/mimir.yaml on ${project}-monitoring (v1.5)
+# Rendered by Terraform from config/grafana/provisioning/datasources/mimir.yaml.tftpl.
+# Installed ONLY while enable_remote_write = true (removed otherwise).
+#
+# Mimir on ${project}-lts: the long-term store (30-day SLO, error budget, SLA).
+# deleteDatasources runs first, so this file also takes over a "Mimir"
+# datasource created by hand in the install doc.
+apiVersion: 1
+
+deleteDatasources:
+  - name: Mimir
+    orgId: 1
+
+datasources:
+  - name: Mimir
+    uid: mimir
+    type: prometheus
+    access: proxy
+    url: http://${lts_private_ip}:9009/prometheus
+    editable: false
+    jsonData:
+      httpMethod: POST
+      timeInterval: 15s
+      # Query the same tenant remote_write sends to.
+      httpHeaderName1: X-Scope-OrgID
+    secureJsonData:
+      httpHeaderValue1: ${mimir_tenant_id}

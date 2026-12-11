@@ -1,0 +1,17 @@
+{{ define "slack.expense.title" -}}
+[{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ .CommonLabels.alertname }}
+{{- end }}
+
+{{ define "slack.expense.text" -}}
+{{ range .Alerts -}}
+*{{ .Annotations.summary }}*
+• severity: `{{ .Labels.severity }}`  job: `{{ .Labels.job }}`  instance: `{{ .Labels.instance }}`
+• {{ .Annotations.description }}
+• started: {{ .StartsAt.Format "2006-01-02 15:04:05 MST" }}
+
+{{ end -}}
+{{- end }}
+
+{{ define "email.expense.subject" -}}
+[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }} ({{ .Alerts | len }} alerts)
+{{- end }}
